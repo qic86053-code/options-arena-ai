@@ -56,9 +56,9 @@ export const OrderBasket: React.FC<OrderBasketProps> = ({
   };
 
   return (
-    <section className="rounded-2xl border border-slate-800 bg-[#111827] p-4">
+    <section className="rounded-2xl border border-slate-800 bg-[#111827] p-3">
       {/* Tabs & Actions */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-3">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-slate-800 pb-2">
         <div className="flex flex-wrap gap-1 rounded-lg bg-slate-900 p-1">
           {(
             [
@@ -117,16 +117,47 @@ export const OrderBasket: React.FC<OrderBasketProps> = ({
 
       {/* Tab 1: Basket */}
       {tab === 'basket' && (
-        <div className="mt-3 space-y-3">
+        <div className="mt-2.5 space-y-2.5">
+          {openPositions.length > 0 && (
+            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-cyan-500/25 bg-cyan-950/15 px-3 py-1.5 text-[11px] tabular-nums">
+              <button
+                type="button"
+                onClick={() => setTab('positions')}
+                className="font-bold text-cyan-300 hover:underline"
+              >
+                {isZh ? `当前持仓 (${openPositions.length})：` : `Live Positions (${openPositions.length}):`}
+              </button>
+              {openPositions.map((pos) => {
+                const pnl = (pos.lastMarkPrice - pos.avgEntryPrice) * pos.netQty * pos.multiplier;
+                return (
+                  <span
+                    key={pos.contractId}
+                    className="inline-flex items-center gap-1 rounded-md border border-slate-700/80 bg-[#0B1120] px-2 py-0.5 font-mono"
+                  >
+                    <span className={pos.netQty > 0 ? 'text-emerald-300' : 'text-rose-300'}>
+                      {pos.netQty > 0 ? 'L' : 'S'} {Math.abs(pos.netQty)}×
+                    </span>
+                    <span className="text-slate-200">
+                      {pos.expiry === 'front' ? 'M1' : 'M2'} {pos.kind} {pos.strike.toFixed(3)}
+                    </span>
+                    <span className={pnl >= 0 ? 'font-bold text-emerald-400' : 'font-bold text-rose-400'}>
+                      {pnl >= 0 ? '+' : ''}
+                      {pnl.toFixed(0)}
+                    </span>
+                  </span>
+                );
+              })}
+            </div>
+          )}
           {legs.length === 0 ? (
-            <div className="rounded-xl border border-dashed border-slate-800 bg-[#0B1120] p-6 text-center text-xs text-slate-400">
+            <div className="rounded-xl border border-dashed border-slate-800 bg-[#0B1120] p-4 text-center text-xs text-slate-400">
               {isZh
                 ? '请在上方 T 型报价点击“买”或“卖”添加腿（支持单腿、跨式或价差组合）。'
                 : 'Click B (Buy) or S (Sell) in the Option Chain above to stage single or multi-leg orders.'}
             </div>
           ) : (
             <>
-              <div className="overflow-x-auto">
+              <div className="max-h-[155px] overflow-auto">
                 <table className="w-full text-left text-xs tabular-nums">
                   <thead>
                     <tr className="border-b border-slate-800 text-[11px] text-slate-400">
@@ -295,7 +326,7 @@ export const OrderBasket: React.FC<OrderBasketProps> = ({
 
       {/* Tab 2: Positions */}
       {tab === 'positions' && (
-        <div className="mt-3 overflow-x-auto">
+        <div className="mt-2.5 max-h-[210px] overflow-auto">
           {openPositions.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-500">
               {isZh ? '当前空仓' : 'No open positions.'}
@@ -350,7 +381,7 @@ export const OrderBasket: React.FC<OrderBasketProps> = ({
 
       {/* Tab 3: Pending Orders */}
       {tab === 'orders' && (
-        <div className="mt-3 space-y-2">
+        <div className="mt-2.5 max-h-[210px] space-y-2 overflow-auto">
           {session.pendingOrders.length === 0 ? (
             <p className="py-6 text-center text-xs text-slate-500">
               {isZh ? '暂无委托记录' : 'No orders queued yet.'}

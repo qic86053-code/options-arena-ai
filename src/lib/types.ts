@@ -13,6 +13,10 @@ export interface DailyBar {
   high: number;
   low: number;
   close: number;
+  ivOpen: number;
+  ivHigh: number;
+  ivLow: number;
+  ivClose: number;
 }
 
 export interface IntradayBar {

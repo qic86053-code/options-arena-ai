@@ -244,16 +244,19 @@ export default function App() {
         aiSettings={aiSettings}
       />
 
-      <main className="mx-auto max-w-[1440px] space-y-4 px-4 py-4">
+      <main className="mx-auto max-w-[1600px] space-y-2.5 px-3 py-2.5">
         <AccountStrip
           metrics={metrics}
           forceLiquidatePct={session.settings.forceLiquidatePct}
           lang={lang}
         />
 
-        <div className="grid gap-4 lg:grid-cols-12">
-          <div className="space-y-4 lg:col-span-8">
+        {/* Row 1: Intraday / Minute K-Line & IV Chart (Left) + Options T-Quote Chain (Right) */}
+        <div className="grid items-stretch gap-3 lg:grid-cols-12">
+          <div className="lg:col-span-6">
             <PriceChart session={session} lang={lang} />
+          </div>
+          <div className="lg:col-span-6">
             <OptionChainTable
               quotes={quotes}
               spot={currentBar.close}
@@ -262,6 +265,12 @@ export default function App() {
               onPickLeg={handlePickLeg}
               lang={lang}
             />
+          </div>
+        </div>
+
+        {/* Row 2: Order Basket & Live Positions (Left) + Multi-Agent Co-Pilot (Right) */}
+        <div className="grid items-start gap-3 lg:grid-cols-12">
+          <div className="lg:col-span-8">
             <OrderBasket
               session={session}
               legs={legs}

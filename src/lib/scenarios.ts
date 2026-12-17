@@ -32,12 +32,16 @@ export const TRADING_CLOCKS: string[] = (() => {
   return clocks;
 })();
 
-function buildDailyLookback(seed: number, endClose: number, count = 30): DailyBar[] {
+function buildDailyLookback(seed: number, endClose: number, endIv: number, count = 30): DailyBar[] {
   const rng = mulberry32(seed + 101);
   const closes: number[] = [endClose];
+  const ivs: number[] = [endIv];
   for (let i = 1; i < count; i += 1) {
     const ret = (rng() - 0.5) * 0.022;
     closes.unshift(Math.max(1.5, Math.round((closes[0] / (1 + ret)) * 1000) / 1000));
+    const ivStep = (rng() - 0.5) * 0.025;
+    const prevIv = Math.max(0.12, Math.min(0.65, ivs[0] - ivStep + (endIv - ivs[0]) * 0.08));
+    ivs.unshift(Math.round(prevIv * 1000) / 1000);
   }
 
   const baseDate = new Date('2025-10-01T00:00:00Z');
@@ -47,6 +51,14 @@ function buildDailyLookback(seed: number, endClose: number, count = 30): DailyBa
     const spread = 0.012 + rng() * 0.024;
     const high = Math.round((Math.max(open, close) + spread) * 1000) / 1000;
     const low = Math.round((Math.min(open, close) - spread) * 1000) / 1000;
+
+    const ivClose = ivs[idx];
+    const prevIv = idx > 0 ? ivs[idx - 1] : ivClose;
+    const ivOpen = Math.max(0.11, Math.round((prevIv + (rng() - 0.5) * 0.012) * 1000) / 1000);
+    const ivSpread = 0.008 + rng() * 0.018;
+    const ivHigh = Math.min(0.75, Math.round((Math.max(ivOpen, ivClose) + ivSpread) * 1000) / 1000);
+    const ivLow = Math.max(0.09, Math.round((Math.min(ivOpen, ivClose) - ivSpread) * 1000) / 1000);
+
     const d = new Date(baseDate.getTime() + idx * 86400000);
     return {
       label: `D-${count - idx}`,
@@ -55,6 +67,10 @@ function buildDailyLookback(seed: number, endClose: number, count = 30): DailyBa
       high,
       low,
       close,
+      ivOpen,
+      ivHigh,
+      ivLow,
+      ivClose,
     };
   });
 }
@@ -168,7 +184,7 @@ export const SCENARIOS: ScenarioSpec[] = [
     frontDte: 12,
     nextDte: 40,
     multiplier: 10000,
-    dailyLookback: buildDailyLookback(20261204, 2.68),
+    dailyLookback: buildDailyLookback(20261204, 2.68, 0.24),
     intradayBars: buildIntradayPath(20261204, 2.68, 0.24, 'flash_crash'),
   },
   {
@@ -191,7 +207,7 @@ export const SCENARIOS: ScenarioSpec[] = [
     frontDte: 16,
     nextDte: 44,
     multiplier: 10000,
-    dailyLookback: buildDailyLookback(20261118, 3.92),
+    dailyLookback: buildDailyLookback(20261118, 3.92, 0.21),
     intradayBars: buildIntradayPath(20261118, 3.92, 0.21, 'range_crush'),
   },
   {
@@ -214,7 +230,7 @@ export const SCENARIOS: ScenarioSpec[] = [
     frontDte: 2,
     nextDte: 30,
     multiplier: 10000,
-    dailyLookback: buildDailyLookback(20261028, 2.75),
+    dailyLookback: buildDailyLookback(20261028, 2.75, 0.19),
     intradayBars: buildIntradayPath(20261028, 2.75, 0.19, 'expiry_sprint'),
   },
   {
@@ -237,7 +253,7 @@ export const SCENARIOS: ScenarioSpec[] = [
     frontDte: 14,
     nextDte: 42,
     multiplier: 10000,
-    dailyLookback: buildDailyLookback(20261105, 1.05),
+    dailyLookback: buildDailyLookback(20261105, 1.05, 0.29),
     intradayBars: buildIntradayPath(20261105, 1.05, 0.29, 'v_reversal'),
   },
   {
@@ -260,7 +276,7 @@ export const SCENARIOS: ScenarioSpec[] = [
     frontDte: 10,
     nextDte: 38,
     multiplier: 10000,
-    dailyLookback: buildDailyLookback(20261209, 5.85),
+    dailyLookback: buildDailyLookback(20261209, 5.85, 0.22),
     intradayBars: buildIntradayPath(20261209, 5.85, 0.22, 'mystery'),
   },
 ];

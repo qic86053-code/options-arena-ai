@@ -54,8 +54,8 @@ export const AgentCoPilotPanel: React.FC<AgentCoPilotPanelProps> = ({
   };
 
   return (
-    <aside className="flex flex-col rounded-2xl border border-slate-800 bg-[#111827] p-4">
-      <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+    <aside className="flex flex-col rounded-2xl border border-slate-800 bg-[#111827] p-3">
+      <div className="flex items-center justify-between border-b border-slate-800 pb-2">
         <div>
           <h2 className="flex items-center gap-2 text-sm font-bold text-white">
             <Sparkles className="h-4 w-4 text-cyan-400" />
@@ -70,7 +70,7 @@ export const AgentCoPilotPanel: React.FC<AgentCoPilotPanelProps> = ({
       </div>
 
       {/* Tabs */}
-      <div className="mt-3 grid grid-cols-3 gap-1 rounded-lg bg-slate-900 p-1">
+      <div className="mt-2 grid grid-cols-3 gap-1 rounded-lg bg-slate-900 p-1">
         <button
           type="button"
           onClick={() => setTab('sentinel')}
@@ -102,9 +102,9 @@ export const AgentCoPilotPanel: React.FC<AgentCoPilotPanelProps> = ({
 
       {/* Tab 1: Pre-Trade Risk Sentinel */}
       {tab === 'sentinel' && (
-        <div className="mt-3 space-y-3">
+        <div className="mt-2.5 max-h-[235px] space-y-2.5 overflow-y-auto pr-0.5">
           <div
-            className={`rounded-xl border p-3.5 ${
+            className={`rounded-xl border p-2.5 ${
               sentinel.level === 'DANGER'
                 ? 'border-rose-500/50 bg-rose-950/30 text-rose-100'
                 : sentinel.level === 'CAUTION'
@@ -182,7 +182,7 @@ export const AgentCoPilotPanel: React.FC<AgentCoPilotPanelProps> = ({
 
       {/* Tab 2: Post-Session Behavioral Coach */}
       {tab === 'coach' && (
-        <div className="mt-3 space-y-3">
+        <div className="mt-2.5 max-h-[235px] space-y-2.5 overflow-y-auto pr-0.5">
           <div className="rounded-xl border border-slate-800 bg-[#0B1120] p-3.5">
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
@@ -274,7 +274,7 @@ export const AgentCoPilotPanel: React.FC<AgentCoPilotPanelProps> = ({
 
       {/* Tab 3: Agent Tool-Call Trace */}
       {tab === 'trace' && (
-        <div className="mt-3 max-h-[420px] space-y-2 overflow-auto">
+        <div className="mt-2.5 max-h-[235px] space-y-2 overflow-auto pr-0.5">
           <div className="flex items-center gap-1.5 text-[11px] text-slate-400">
             <Terminal className="h-3.5 w-3.5 text-cyan-400" />
             <span>

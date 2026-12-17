@@ -148,5 +148,11 @@ describe('OptionsArena AI simulation & multi-agent engine', () => {
     expect(getBarIntervalMs(60)).toBe(15000);
     expect(getBarIntervalMs(120)).toBe(30000);
     expect(getBarIntervalMs(240)).toBe(60000);
+
+    const sampleBar = createSession().scenario.dailyLookback[0];
+    expect(sampleBar.ivLow).toBeLessThanOrEqual(sampleBar.ivOpen);
+    expect(sampleBar.ivLow).toBeLessThanOrEqual(sampleBar.ivClose);
+    expect(sampleBar.ivHigh).toBeGreaterThanOrEqual(sampleBar.ivOpen);
+    expect(sampleBar.ivHigh).toBeGreaterThanOrEqual(sampleBar.ivClose);
   });
 });
