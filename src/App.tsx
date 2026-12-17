@@ -19,6 +19,7 @@ import {
   cancelPendingOrders,
   computeRiskMetrics,
   createSession,
+  getBarIntervalMs,
   previewBasket,
   queueCloseAll,
   resolveTailDecision,
@@ -35,7 +36,6 @@ import {
   Language,
   OptionQuote,
   OrderSide,
-  PlaybackSpeed,
   SessionState,
 } from './lib/types';
 
@@ -52,7 +52,6 @@ const DEFAULT_AI: AiSettings = {
 export default function App() {
   const [lang, setLang] = useState<Language>('en');
   const [session, setSession] = useState<SessionState>(() => createSession(undefined, 'en'));
-  const [speed, setSpeed] = useState<PlaybackSpeed>(5);
   const [expiry, setExpiry] = useState<ExpiryBucket>('front');
   const [legs, setLegs] = useState<BasketLeg[]>([]);
   const [batchCount, setBatchCount] = useState(1);
@@ -85,7 +84,7 @@ export default function App() {
   // Playback timer
   useEffect(() => {
     if (!session.playing || session.status !== 'active') return;
-    const intervalMs = speed === 20 ? 180 : speed === 5 ? 350 : 900;
+    const intervalMs = getBarIntervalMs(session.settings.dayMinutes);
     const timer = setInterval(() => {
       setSession((prev) => {
         if (!prev.playing || prev.status !== 'active') return prev;
@@ -93,7 +92,7 @@ export default function App() {
       });
     }, intervalMs);
     return () => clearInterval(timer);
-  }, [session.playing, session.status, speed, lang]);
+  }, [session.playing, session.status, session.settings.dayMinutes, lang]);
 
   const currentBar = session.scenario.intradayBars[session.currentIndex];
   const quotes = useMemo(
@@ -220,8 +219,13 @@ export default function App() {
       <TopBar
         session={session}
         lang={lang}
-        speed={speed}
-        onChangeSpeed={setSpeed}
+        speed={session.settings.dayMinutes}
+        onChangeSpeed={(dayMinutes) =>
+          setSession((prev) => ({
+            ...prev,
+            settings: { ...prev.settings, dayMinutes },
+          }))
+        }
         onTogglePlay={() =>
           setSession((prev) =>
             prev.status === 'active' ? { ...prev, playing: !prev.playing } : prev

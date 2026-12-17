@@ -1,7 +1,7 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { X } from 'lucide-react';
 import { SCENARIOS } from '../lib/scenarios';
-import { BrokerId, GameSettings, Language } from '../lib/types';
+import { BrokerId, GameSettings, Language, PlaybackSpeed } from '../lib/types';
 
 interface SetupModalProps {
   open: boolean;
@@ -20,6 +20,10 @@ export const SetupModal: React.FC<SetupModalProps> = ({
 }) => {
   const [draft, setDraft] = useState<GameSettings>(settings);
   const isZh = lang === 'zh';
+
+  useEffect(() => {
+    if (open) setDraft(settings);
+  }, [open, settings]);
 
   if (!open) return null;
 
@@ -150,6 +154,21 @@ export const SetupModal: React.FC<SetupModalProps> = ({
             >
               <option value="true">{isZh ? '隐藏（盲测）' : 'Hidden (Blind)'}</option>
               <option value="false">{isZh ? '显示（教学）' : 'Visible'}</option>
+            </select>
+          </label>
+
+          <label className="block text-slate-300">
+            {isZh ? '全天回放时长' : 'Full-Day Replay'}
+            <select
+              value={draft.dayMinutes}
+              onChange={(e) => setDraft({ ...draft, dayMinutes: Number(e.target.value) as PlaybackSpeed })}
+              className="mt-1 w-full rounded-lg border border-slate-700 bg-[#0B1120] px-2.5 py-1.5 text-white"
+            >
+              <option value={20}>{isZh ? '全天20分钟 (5秒/分)' : '20m/Day (5s/bar)'}</option>
+              <option value={30}>{isZh ? '全天30分钟 (7.5秒/分)' : '30m/Day (7.5s/bar)'}</option>
+              <option value={60}>{isZh ? '全天1小时 (15秒/分)' : '1h/Day (15s/bar)'}</option>
+              <option value={120}>{isZh ? '全天2小时 (30秒/分)' : '2h/Day (30s/bar)'}</option>
+              <option value={240}>{isZh ? '原速4小时 (60秒/分)' : '4h Real-Time (60s/bar)'}</option>
             </select>
           </label>
         </div>

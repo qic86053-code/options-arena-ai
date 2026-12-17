@@ -4,7 +4,7 @@ export type ExpiryBucket = 'front' | 'next';
 export type OrderSide = 'buy' | 'sell';
 export type OrderAction = 'open' | 'close';
 export type BrokerId = 'guojin' | 'galaxy';
-export type PlaybackSpeed = 1 | 5 | 20;
+export type PlaybackSpeed = 20 | 30 | 60 | 120 | 240;
 
 export interface DailyBar {
   label: string;
@@ -164,6 +164,7 @@ export interface GameSettings {
   forceLiquidatePct: number;
   safetyFactor: number;
   hideDates: boolean;
+  dayMinutes: PlaybackSpeed;
 }
 
 export interface SessionState {

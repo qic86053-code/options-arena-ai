@@ -8,6 +8,7 @@ import { computeShortOptionMargin } from '../bsPricing';
 import { buildOptionChainAtMinute } from '../scenarios';
 import {
   createSession,
+  getBarIntervalMs,
   previewBasket,
   resolveTailDecision,
   stepMinute,
@@ -138,5 +139,14 @@ describe('OptionsArena AI simulation & multi-agent engine', () => {
     expect(['S', 'A', 'B', 'C']).toContain(coach.overallGrade);
     expect(coach.trace.length).toBeGreaterThan(0);
     expect(coach.coachingTakeaways.length).toBeGreaterThan(0);
+  });
+
+  it('compresses 240 trading minutes across 20m/30m/1h/2h/4h replay presets', () => {
+    expect(createSession().settings.dayMinutes).toBe(20);
+    expect(getBarIntervalMs(20)).toBe(5000);
+    expect(getBarIntervalMs(30)).toBe(7500);
+    expect(getBarIntervalMs(60)).toBe(15000);
+    expect(getBarIntervalMs(120)).toBe(30000);
+    expect(getBarIntervalMs(240)).toBe(60000);
   });
 });

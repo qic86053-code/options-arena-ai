@@ -7,6 +7,7 @@ import {
   Language,
   OptionQuote,
   PendingOrder,
+  PlaybackSpeed,
   Position,
   RiskMetrics,
   SessionState,
@@ -22,7 +23,12 @@ export const DEFAULT_SETTINGS: GameSettings = {
   forceLiquidatePct: 95,
   safetyFactor: 1.05,
   hideDates: true,
+  dayMinutes: 20,
 };
+
+export function getBarIntervalMs(dayMinutes: PlaybackSpeed): number {
+  return Math.round((dayMinutes * 60 * 1000) / 240);
+}
 
 function makeId(prefix: string): string {
   return `${prefix}_${Math.random().toString(36).slice(2, 10)}`;

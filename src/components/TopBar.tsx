@@ -137,12 +137,14 @@ export const TopBar: React.FC<TopBarProps> = ({
           <select
             value={speed}
             onChange={(e) => onChangeSpeed(Number(e.target.value) as PlaybackSpeed)}
-            aria-label="Playback Speed"
+            aria-label={isZh ? '全天回放时长' : 'Full-day replay duration'}
             className="rounded-md border border-slate-700 bg-slate-800 px-2 py-1 text-xs font-semibold text-slate-200 focus:outline-none"
           >
-            <option value={1}>{isZh ? '1× (1分/秒)' : '1× (1m/s)'}</option>
-            <option value={5}>{isZh ? '5× (5分/秒)' : '5× (5m/s)'}</option>
-            <option value={20}>{isZh ? '20× (极速)' : '20× (Fast)'}</option>
+            <option value={20}>{isZh ? '全天20分钟 (5秒/分)' : '20m/Day (5s/bar)'}</option>
+            <option value={30}>{isZh ? '全天30分钟 (7.5秒/分)' : '30m/Day (7.5s/bar)'}</option>
+            <option value={60}>{isZh ? '全天1小时 (15秒/分)' : '1h/Day (15s/bar)'}</option>
+            <option value={120}>{isZh ? '全天2小时 (30秒/分)' : '2h/Day (30s/bar)'}</option>
+            <option value={240}>{isZh ? '原速4小时 (60秒/分)' : '4h Real-Time (60s/bar)'}</option>
           </select>
 
           <button
