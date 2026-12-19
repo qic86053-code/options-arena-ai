@@ -5,7 +5,7 @@ import {
   runRiskSentinelAgent,
 } from '../agents';
 import { computeShortOptionMargin } from '../bsPricing';
-import { buildOptionChainAtMinute } from '../scenarios';
+import { buildOptionChainAtMinute, SCENARIOS } from '../scenarios';
 import {
   createSession,
   getBarIntervalMs,
@@ -154,5 +154,20 @@ describe('OptionsArena AI simulation & multi-agent engine', () => {
     expect(sampleBar.ivLow).toBeLessThanOrEqual(sampleBar.ivClose);
     expect(sampleBar.ivHigh).toBeGreaterThanOrEqual(sampleBar.ivOpen);
     expect(sampleBar.ivHigh).toBeGreaterThanOrEqual(sampleBar.ivClose);
+  });
+
+  it('produces realistic minute-by-minute IV fluctuations starting at 09:30 across all scenarios', () => {
+    for (const scenario of SCENARIOS) {
+      const first30Ivs = scenario.intradayBars.slice(0, 30).map((b) => b.ivBase);
+      const minIv = Math.min(...first30Ivs);
+      const maxIv = Math.max(...first30Ivs);
+      expect(maxIv - minIv).toBeGreaterThanOrEqual(0.005);
+      expect(new Set(first30Ivs).size).toBeGreaterThanOrEqual(15);
+
+      for (const bar of scenario.intradayBars) {
+        expect(bar.ivBase).toBeGreaterThanOrEqual(0.1);
+        expect(bar.ivBase).toBeLessThanOrEqual(0.75);
+      }
+    }
   });
 });

@@ -82,6 +82,7 @@ function buildIntradayPath(
   profile: 'flash_crash' | 'range_crush' | 'expiry_sprint' | 'v_reversal' | 'mystery'
 ): IntradayBar[] {
   const rng = mulberry32(seed);
+  const ivRng = mulberry32(seed + 777);
   const bars: IntradayBar[] = [];
 
   let price = prevClose;
@@ -89,56 +90,66 @@ function buildIntradayPath(
   if (profile === 'v_reversal') price = prevClose * 0.992;
   if (profile === 'expiry_sprint') price = prevClose * 1.003;
 
+  let liveIv =
+    profile === 'flash_crash'
+      ? baseIv + 0.006
+      : profile === 'v_reversal'
+        ? baseIv + 0.008
+        : baseIv + 0.004;
+
   for (let i = 0; i < 240; i += 1) {
     const open = Math.round(price * 1000) / 1000;
     let drift = 0;
     let volScale = 0.0014;
-    let ivBoost = 0;
+    let targetIv = baseIv;
 
     if (profile === 'flash_crash') {
       if (i < 35) {
         drift = 0.00025; // early bull trap drift up
+        targetIv = baseIv + 0.006 - (i / 35) * 0.018;
       } else if (i < 130) {
         drift = -0.00058; // steep cascade selloff
         volScale = 0.0024;
-        ivBoost = ((i - 35) / 95) * 0.14;
+        targetIv = baseIv - 0.012 + ((i - 35) / 95) * 0.145;
       } else {
         drift = -0.0001;
         volScale = 0.0019;
-        ivBoost = 0.13;
+        targetIv = baseIv + 0.128 - ((i - 130) / 110) * 0.015;
       }
     } else if (profile === 'range_crush') {
       const meanReversion = (prevClose - price) / prevClose;
       drift = meanReversion * 0.03;
       volScale = 0.0009;
-      ivBoost = -(i / 240) * 0.045;
+      targetIv = baseIv + 0.006 - (i / 240) * 0.048;
     } else if (profile === 'expiry_sprint') {
       if (i < 110) {
         drift = 0.00018;
         volScale = 0.0016;
+        targetIv = baseIv + 0.006 * Math.sin(i / 12) - (i / 110) * 0.008;
       } else if (i < 170) {
         drift = -0.00035;
         volScale = 0.0021;
-        ivBoost = 0.05;
+        targetIv = baseIv - 0.008 + ((i - 110) / 60) * 0.058;
       } else {
         drift = 0.00022;
         volScale = 0.0018;
+        targetIv = baseIv + 0.05 - ((i - 170) / 70) * 0.032;
       }
     } else if (profile === 'v_reversal') {
       if (i < 105) {
         drift = -0.00036;
         volScale = 0.0019;
-        ivBoost = (i / 105) * 0.08;
+        targetIv = baseIv + 0.008 + (i / 105) * 0.082;
       } else {
         drift = 0.00039;
         volScale = 0.002;
-        ivBoost = Math.max(0.01, 0.08 - ((i - 105) / 135) * 0.06);
+        targetIv = baseIv + 0.09 - ((i - 105) / 135) * 0.068;
       }
     } else {
       const wave = Math.sin(i / 28) * 0.00022;
       drift = wave;
       volScale = 0.0017;
-      ivBoost = Math.max(0, -wave * 110);
+      targetIv = baseIv + 0.004 + Math.max(-0.015, -wave * 115);
     }
 
     const shock = (rng() - 0.5) * 2 * volScale;
@@ -148,6 +159,15 @@ function buildIntradayPath(
     const high = Math.round((Math.max(open, close) + wickUp) * 1000) / 1000;
     const low = Math.round((Math.min(open, close) - wickDn) * 1000) / 1000;
 
+    const barRet = (close - open) / open;
+    const barRange = (high - low) / open;
+    const leverage = barRet < 0 ? -barRet * 1.4 : -barRet * 0.7;
+    const jitter = (ivRng() - 0.5) * 0.0045;
+    liveIv = Math.max(
+      0.1,
+      Math.min(0.75, liveIv + (targetIv - liveIv) * 0.2 + leverage + barRange * 0.45 + jitter)
+    );
+
     price = close;
     bars.push({
       index: i,
@@ -156,7 +176,7 @@ function buildIntradayPath(
       high,
       low,
       close,
-      ivBase: Math.max(0.11, Math.round((baseIv + ivBoost) * 1000) / 1000),
+      ivBase: Math.round(liveIv * 10000) / 10000,
     });
   }
 
