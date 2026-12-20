@@ -78,6 +78,30 @@
   color: #64748b;
 }
 
+#agent-app .ns-anode {
+  background: #1e293b;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
+#agent-app .ns-modal-card {
+  background: #0f172a;
+  color: #f1f5f9;
+  border: 1px solid #334155;
+}
+
+#agent-app .ns-modal-card pre,
+#agent-app .ns-mact {
+  background: #1e293b;
+  color: #e2e8f0;
+}
+
+#agent-app .ns-widget {
+  background: #0f172a;
+  color: #f1f5f9;
+  border-color: #334155;
+}
+
 #agent-app input[type="checkbox"],
 #agent-app input[type="radio"] {
   width: auto;
