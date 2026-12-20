@@ -1,0 +1,85 @@
+{
+  "brand": "OptionsArena AI Assistant",
+  "networks": [
+    {
+      "name": "options_arena",
+      "front_man": "options_arena_coordinator",
+      "hocon": "./options_arena.network.json",
+      "description": "Multi-agent options risk & simulation cockpit with SSE/SZSE margin rules, Spot×IV stress testing, behavioral coaching, and zero-look-ahead intraday replay.",
+      "tags": [
+        "agentified-website",
+        "fintech",
+        "options-risk",
+        "multi-agent"
+      ],
+      "sample_queries": [
+        "What is the current spot price, ATM IV, and account risk ratio?",
+        "Run a Spot×IV stress test for selling 18 lots of the front-month ATM put.",
+        "Stage 2 lots of a short front-month slightly OTM put into the order basket.",
+        "Advance the simulation by 2 minutes and summarize any fills or PnL change.",
+        "Explain my Behavioral Coach scorecard and how to improve risk discipline.",
+        "Can you execute a real brokerage trade with live market data?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "closed",
+    "deny_origins": [],
+    "note": "Runs page-local options simulation actions and shares public read-only market/margin tools via bridge."
+  },
+  "agent_mcp": {
+    "protocol": "nsdeploy-agent-mcp/v1",
+    "network": "options_arena",
+    "front_man": "options_arena_coordinator",
+    "available": false,
+    "reason": "This is a static bundle; a public MCP facade requires an application host."
+  },
+  "theme": {
+    "primary": "#0e7490"
+  },
+  "linking": {
+    "protocol": "nsdeploy-link/v1",
+    "exports": [
+      {
+        "network": "options_arena",
+        "front_man": "options_arena_coordinator",
+        "aliases": [
+          "options_arena",
+          "options_arena_coordinator"
+        ],
+        "url": "options_arena"
+      }
+    ],
+    "imports": [],
+    "link_updates": {
+      "mode": "browser-local"
+    }
+  },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": [
+      "get_market_state",
+      "run_stress_test",
+      "stage_option_leg",
+      "clear_basket",
+      "step_simulation",
+      "submit_order_basket"
+    ]
+  }
+}

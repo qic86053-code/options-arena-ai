@@ -1,0 +1,18 @@
+{
+  "protocol": "nsdeploy-link/v1",
+  "exports": [
+    {
+      "network": "options_arena",
+      "front_man": "options_arena_coordinator",
+      "aliases": [
+        "options_arena",
+        "options_arena_coordinator"
+      ],
+      "url": "options_arena"
+    }
+  ],
+  "imports": [],
+  "link_updates": {
+    "mode": "browser-local"
+  }
+}
