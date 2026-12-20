@@ -65,4 +65,5 @@ Most AI trading demos either wrap a black-box chatbot around static prices or hi
   - `screenshots/1_risk_sentinel_danger.png`
   - `screenshots/2_live_cockpit_coach.png`
   - `screenshots/3_agent_trace_audit.png`
+  - `screenshots/4_agentic_web_live_chat.png`
 - **Live Website (Vercel)**: https://options-arena-ai.vercel.app/
