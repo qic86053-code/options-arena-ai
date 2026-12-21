@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
+  composeHypotheticalStressLegs,
   runBehavioralCoachAgent,
   runEodStrategistAgent,
   runRiskSentinelAgent,
@@ -169,5 +170,168 @@ describe('OptionsArena AI simulation & multi-agent engine', () => {
         expect(bar.ivBase).toBeLessThanOrEqual(0.75);
       }
     }
+  });
+
+  it('keeps public bridge stress-test math identical to main cockpit and rejects unknown contracts', async () => {
+    // @ts-expect-error bridge-actions.js is a plain ESM module served from public/bridge/
+    const bridgeMod = await import('../../../public/bridge/bridge-actions.js');
+    const handlers = new Map<string, { execute: (args?: Record<string, unknown>) => Record<string, unknown> }>();
+    bridgeMod.registerActions({
+      register: (def: { name: string; execute: (args?: Record<string, unknown>) => Record<string, unknown> }) => {
+        handlers.set(def.name, def);
+      },
+    });
+
+    const catalog = handlers.get('get_market_state')!.execute();
+    expect(catalog.ok).toBe(true);
+    expect(Array.isArray(catalog.sampleOptionChain)).toBe(true);
+
+    const runBridge = handlers.get('run_stress_test')!.execute;
+    const sess = createSession({ scenarioId: 'flash_crash_boss', capital: 100000, broker: 'guojin' });
+    const chain = buildOptionChainAtMinute(sess.scenario, 0, 'guojin');
+
+    // 1. 18 short front-month 2.700 puts -> exact parity with main engine (82.02% / 73.47% / 115.83%)
+    const put270 = chain.find((q) => q.contractId === '159915_front_P_2.7')!;
+    const mainPut18 = runRiskSentinelAgent(
+      sess,
+      [
+        {
+          id: 'p18',
+          contractId: put270.contractId,
+          expiry: put270.expiry,
+          kind: put270.kind,
+          strike: put270.strike,
+          side: 'sell',
+          action: 'open',
+          qtyPerLot: 18,
+        },
+      ],
+      1,
+      'en'
+    );
+    const bridgePut18 = runBridge({ contractId: '159915_front_P_2.7', side: 'sell', qty: 18 });
+    expect(bridgePut18.ok).toBe(true);
+    expect(bridgePut18.openingRiskPct).toBe(82.02);
+    expect(bridgePut18.exceedsOpeningCap80Pct).toBe(true);
+    expect(bridgePut18.openingRiskPct).toBe(mainPut18.postTradeOpeningRiskPct);
+    expect(bridgePut18.liveRiskPct).toBe(mainPut18.postTradeLiveRiskPct);
+    expect(bridgePut18.level).toBe(mainPut18.level);
+    const bPut18Rows = bridgePut18.stressRows as Array<{ projectedLiveRiskPct: number; breachesLiquidation: boolean }>;
+    expect(bPut18Rows[0].projectedLiveRiskPct).toBe(115.83);
+    expect(bPut18Rows[0].breachesLiquidation).toBe(true);
+    expect(bPut18Rows).toEqual(mainPut18.stressRows);
+
+    // 2. 9 short front-month 2.700 puts -> 40.99% / 52.4%
+    const mainPut9 = runRiskSentinelAgent(
+      sess,
+      [
+        {
+          id: 'p9',
+          contractId: put270.contractId,
+          expiry: put270.expiry,
+          kind: put270.kind,
+          strike: put270.strike,
+          side: 'sell',
+          action: 'open',
+          qtyPerLot: 9,
+        },
+      ],
+      1,
+      'en'
+    );
+    const bridgePut9 = runBridge({ contractId: '159915_front_P_2.7', side: 'sell', qty: 9 });
+    expect(bridgePut9.ok).toBe(true);
+    expect(bridgePut9.openingRiskPct).toBe(40.99);
+    expect(bridgePut9.exceedsOpeningCap80Pct).toBe(false);
+    expect(bridgePut9.openingRiskPct).toBe(mainPut9.postTradeOpeningRiskPct);
+    const bPut9Rows = bridgePut9.stressRows as Array<{ projectedLiveRiskPct: number }>;
+    expect(bPut9Rows[0].projectedLiveRiskPct).toBe(52.42);
+    expect(bPut9Rows).toEqual(mainPut9.stressRows);
+
+    // 3. Call contract (159915_front_C_2.8) resolves distinctively and matches main engine
+    const call280 = chain.find((q) => q.contractId === '159915_front_C_2.8')!;
+    const mainCall18 = runRiskSentinelAgent(
+      sess,
+      [
+        {
+          id: 'c18',
+          contractId: call280.contractId,
+          expiry: call280.expiry,
+          kind: call280.kind,
+          strike: call280.strike,
+          side: 'sell',
+          action: 'open',
+          qtyPerLot: 18,
+        },
+      ],
+      1,
+      'en'
+    );
+    const bridgeCall18 = runBridge({ contractId: '159915_front_C_2.8', side: 'sell', qty: 18 });
+    expect(bridgeCall18.ok).toBe(true);
+    expect(bridgeCall18.openingRiskPct).toBe(mainCall18.postTradeOpeningRiskPct);
+    expect(bridgeCall18.liveRiskPct).toBe(mainCall18.postTradeLiveRiskPct);
+    expect(bridgeCall18.openingRiskPct).not.toBe(bridgePut18.openingRiskPct);
+    expect(bridgeCall18.stressRows).toEqual(mainCall18.stressRows);
+
+    // 4. Unknown contract must be rejected explicitly
+    const unknown = runBridge({ contractId: 'UNKNOWN_CONTRACT_999', side: 'sell', qty: 10 });
+    expect(unknown.ok).toBe(false);
+    expect(String(unknown.reason || '')).toContain('UNKNOWN_CONTRACT_999');
+  });
+
+  it('preserves existing basket batchCount when appending a hypothetical stress-test leg', () => {
+    const sess = createSession({ scenarioId: 'flash_crash_boss', capital: 100000, broker: 'guojin' });
+    const chain = buildOptionChainAtMinute(sess.scenario, 0, 'guojin');
+    const put270 = chain.find((q) => q.contractId === '159915_front_P_2.7')!;
+
+    const existingLegs: BasketLeg[] = [
+      {
+        id: 'existing1',
+        contractId: put270.contractId,
+        expiry: put270.expiry,
+        kind: put270.kind,
+        strike: put270.strike,
+        side: 'sell',
+        action: 'open',
+        qtyPerLot: 1,
+      },
+    ];
+    const extraLeg: BasketLeg = {
+      id: 'hypo1',
+      contractId: put270.contractId,
+      expiry: put270.expiry,
+      kind: put270.kind,
+      strike: put270.strike,
+      side: 'sell',
+      action: 'open',
+      qtyPerLot: 1,
+    };
+
+    const combined = composeHypotheticalStressLegs(existingLegs, 3, extraLeg);
+    // Original basket must stay unmutated
+    expect(existingLegs[0].qtyPerLot).toBe(1);
+    expect(combined.length).toBe(2);
+    expect(combined[0].qtyPerLot).toBe(3);
+    expect(combined[1].qtyPerLot).toBe(1);
+
+    const combinedVerdict = runRiskSentinelAgent(sess, combined, 1, 'en');
+    const directFour = runRiskSentinelAgent(
+      sess,
+      [{ ...extraLeg, qtyPerLot: 4 }],
+      1,
+      'en'
+    );
+    const directTwo = runRiskSentinelAgent(
+      sess,
+      [{ ...extraLeg, qtyPerLot: 2 }],
+      1,
+      'en'
+    );
+
+    expect(combinedVerdict.postTradeOpeningRiskPct).toBe(directFour.postTradeOpeningRiskPct);
+    expect(combinedVerdict.postTradeOpeningRiskPct).toBeGreaterThan(
+      directTwo.postTradeOpeningRiskPct
+    );
   });
 });

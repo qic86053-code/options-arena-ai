@@ -96,6 +96,23 @@ function simulateSpotIvShock(
 }
 
 /**
+ * Scales existing staged basket legs by batchCount before appending a hypothetical leg
+ * so stress-testing an additional position never drops existing batch multipliers.
+ */
+export function composeHypotheticalStressLegs(
+  existingLegs: BasketLeg[],
+  existingBatchCount: number,
+  extraLeg: BasketLeg
+): BasketLeg[] {
+  const safeBatch = Math.max(1, Math.round(existingBatchCount || 1));
+  const scaledExisting = existingLegs.map((leg) => ({
+    ...leg,
+    qtyPerLot: Math.max(1, Math.round(leg.qtyPerLot * safeBatch)),
+  }));
+  return [...scaledExisting, { ...extraLeg }];
+}
+
+/**
  * Agent 1: Pre-Trade Risk Sentinel
  * Evaluates staged legs + runs spot/IV shock grid to flag liquidation cliffs before clicking Submit.
  */

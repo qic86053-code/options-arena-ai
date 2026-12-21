@@ -158,6 +158,23 @@
 
 #agent-app .ns-msg {
   overflow-wrap: break-word;
+  max-width: 96%;
+  overflow-x: auto;
+}
+
+#agent-app .ns-msg table {
+  border-collapse: collapse;
+  font-size: 12px;
+  width: 100%;
+  margin: 6px 0;
+}
+
+#agent-app .ns-msg th,
+#agent-app .ns-msg td {
+  padding: 4px 6px;
+  border-bottom: 1px solid #334155;
+  text-align: left;
+  white-space: nowrap;
 }
 
 #agent-app .ns-consent-actions {

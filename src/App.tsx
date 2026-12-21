@@ -9,6 +9,7 @@ import { SetupModal } from './components/SetupModal';
 import { TailDecisionModal } from './components/TailDecisionModal';
 import { TopBar } from './components/TopBar';
 import {
+  composeHypotheticalStressLegs,
   enhanceCoachWithLLM,
   runBehavioralCoachAgent,
   runEodStrategistAgent,
@@ -36,8 +37,20 @@ import {
   Language,
   OptionQuote,
   OrderSide,
+  SentinelVerdict,
   SessionState,
 } from './lib/types';
+
+interface GuidedDemoResult {
+  presetId: 'short_18_put' | 'short_9_put' | 'short_18_call';
+  label: string;
+  prompt: string;
+  contractId: string;
+  side: OrderSide;
+  qty: number;
+  clock: string;
+  verdict: SentinelVerdict;
+}
 
 interface OptionsArenaPageApi {
   getState: () => Record<string, unknown>;
@@ -87,6 +100,7 @@ export default function App() {
   const [llmCoach, setLlmCoach] = useState<BehavioralScorecard | null>(null);
   const [llmRunning, setLlmRunning] = useState(false);
   const [llmError, setLlmError] = useState<string | null>(null);
+  const [guidedDemo, setGuidedDemo] = useState<GuidedDemoResult | null>(null);
   const [traces, setTraces] = useState<AgentTraceEvent[]>([]);
   const basketVersionRef = useRef(0);
   const sessionRef = useRef(session);
@@ -310,19 +324,16 @@ export default function App() {
           }
           const side: OrderSide = args.side === 'buy' ? 'buy' : 'sell';
           const qty = Math.max(1, Math.min(500, Math.round(Number(args.qty) || 1)));
-          targetLegs = [
-            ...curLegs,
-            {
-              id: 'hypothetical',
-              contractId: q.contractId,
-              expiry: q.expiry,
-              kind: q.kind,
-              strike: q.strike,
-              side,
-              action: 'open',
-              qtyPerLot: qty,
-            },
-          ];
+          targetLegs = composeHypotheticalStressLegs(curLegs, curBatch, {
+            id: 'hypothetical',
+            contractId: q.contractId,
+            expiry: q.expiry,
+            kind: q.kind,
+            strike: q.strike,
+            side,
+            action: 'open',
+            qtyPerLot: qty,
+          });
           targetBatch = 1;
         }
 
@@ -756,6 +767,254 @@ export default function App() {
           <p id="assistant-status" role="status" className="mt-1.5 text-[11px] text-cyan-300/90">
             Connecting the Open Agentic Web runtime… If this message stays, you can still use the trading terminal above directly.
           </p>
+
+          {/* Zero-Key Guided Judge Demo (distinguishes pre-scripted prompt vs live browser calculation) */}
+          <div className="mt-3 rounded-xl border border-cyan-500/25 bg-slate-900/80 p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded bg-amber-500/15 px-1.5 py-0.5 text-[10px] font-bold uppercase tracking-wide text-amber-300 ring-1 ring-amber-500/30">
+                  {lang === 'zh' ? '无密钥一键体验' : 'No-Key Guided Demo'}
+                </span>
+                <span className="text-[11px] text-slate-300">
+                  {lang === 'zh'
+                    ? '无需 API Key，点击预设指令即可触发浏览器风控引擎实时计算（不改动当前委托篮）：'
+                    : 'No API key needed — click a preset prompt to run the live browser risk engine (basket unchanged):'}
+                </span>
+              </div>
+              {guidedDemo && (
+                <button
+                  type="button"
+                  onClick={() => setGuidedDemo(null)}
+                  className="rounded border border-slate-700 px-2 py-0.5 text-[10px] text-slate-400 hover:border-slate-500 hover:text-slate-200"
+                >
+                  {lang === 'zh' ? '收起结果' : 'Clear'}
+                </button>
+              )}
+            </div>
+            <div className="mt-2 flex flex-wrap gap-2">
+              {(
+                [
+                  {
+                    id: 'short_18_put' as const,
+                    labelEn: '18 Short ATM Puts (DANGER)',
+                    labelZh: '卖开 18 张平值认沽 (DANGER)',
+                    prompt:
+                      'Stress-test selling 18 front-month ATM puts. Show opening risk and the worst spot and volatility shock. Do not submit an order.',
+                    kind: 'P' as const,
+                    qty: 18,
+                    otmCall: false,
+                  },
+                  {
+                    id: 'short_9_put' as const,
+                    labelEn: '9 Short ATM Puts (SAFE)',
+                    labelZh: '卖开 9 张平值认沽 (SAFE)',
+                    prompt:
+                      'Stress-test selling 9 front-month ATM puts. Compare opening risk and the worst shock against the 80% cap.',
+                    kind: 'P' as const,
+                    qty: 9,
+                    otmCall: false,
+                  },
+                  {
+                    id: 'short_18_call' as const,
+                    labelEn: '18 Short OTM Calls (Compare)',
+                    labelZh: '卖开 18 张虚值认购 (对比)',
+                    prompt:
+                      'Stress-test selling 18 front-month OTM calls to verify contract-specific SSE/SZSE margin and shock math.',
+                    kind: 'C' as const,
+                    qty: 18,
+                    otmCall: true,
+                  },
+                ]
+              ).map((preset) => (
+                <button
+                  key={preset.id}
+                  type="button"
+                  onClick={() => {
+                    const s = sessionRef.current;
+                    const bar = s.scenario.intradayBars[s.currentIndex];
+                    const frontQuotes = quotesRef.current.filter(
+                      (q) => q.expiry === 'front' && q.kind === preset.kind
+                    );
+                    if (frontQuotes.length === 0) return;
+                    let picked: OptionQuote;
+                    if (preset.otmCall) {
+                      const otmCalls = frontQuotes
+                        .filter((q) => q.strike > bar.close)
+                        .sort((a, b) => a.strike - b.strike);
+                      picked = otmCalls[0] ?? frontQuotes[frontQuotes.length - 1];
+                    } else {
+                      picked = [...frontQuotes].sort(
+                        (a, b) => Math.abs(a.strike - bar.close) - Math.abs(b.strike - bar.close)
+                      )[0];
+                    }
+                    const leg: BasketLeg = {
+                      id: `guided_${preset.id}`,
+                      contractId: picked.contractId,
+                      expiry: picked.expiry,
+                      kind: picked.kind,
+                      strike: picked.strike,
+                      side: 'sell',
+                      action: 'open',
+                      qtyPerLot: preset.qty,
+                    };
+                    const verdict = runRiskSentinelAgent(s, [leg], 1, lang);
+                    setTraces((prev) => [...verdict.trace, ...prev].slice(0, 40));
+                    setGuidedDemo({
+                      presetId: preset.id,
+                      label: lang === 'zh' ? preset.labelZh : preset.labelEn,
+                      prompt: preset.prompt,
+                      contractId: picked.contractId,
+                      side: 'sell',
+                      qty: preset.qty,
+                      clock: bar.clock,
+                      verdict,
+                    });
+                  }}
+                  className={`rounded-lg border px-2.5 py-1.5 text-[11px] font-medium transition ${
+                    guidedDemo?.presetId === preset.id
+                      ? 'border-cyan-400 bg-cyan-500/20 text-cyan-200'
+                      : 'border-slate-700 bg-slate-800/80 text-slate-200 hover:border-cyan-500/50 hover:bg-slate-800'
+                  }`}
+                >
+                  {lang === 'zh' ? preset.labelZh : preset.labelEn}
+                </button>
+              ))}
+            </div>
+
+            {guidedDemo && (
+              <div className="mt-3 space-y-2 rounded-lg border border-slate-700/80 bg-[#0b1120] p-3 text-[11px]">
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="rounded bg-slate-700/80 px-1.5 py-0.5 text-[10px] font-semibold text-slate-200">
+                    {lang === 'zh' ? '预置提示词（无需 Key）' : 'Pre-Scripted Prompt (No API Key)'}
+                  </span>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    options_arena_coordinator → website_get_market_state → risk_sentinel_specialist → website_run_stress_test
+                  </span>
+                </div>
+                <p className="rounded border border-slate-800 bg-slate-900/70 px-2.5 py-1.5 text-slate-200">
+                  “{guidedDemo.prompt}”
+                </p>
+
+                <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="rounded bg-emerald-500/15 px-1.5 py-0.5 text-[10px] font-bold text-emerald-300 ring-1 ring-emerald-500/30">
+                      {lang === 'zh'
+                        ? '浏览器实时引擎计算结果'
+                        : 'Live Browser Engine Calculation (Real-Time)'}
+                    </span>
+                    <span className="font-mono text-slate-300">
+                      {guidedDemo.contractId} · SELL {guidedDemo.qty} @ {guidedDemo.clock}
+                    </span>
+                  </div>
+                  <span
+                    className={`rounded px-2 py-0.5 text-[10px] font-bold ${
+                      guidedDemo.verdict.level === 'DANGER'
+                        ? 'bg-rose-500/20 text-rose-300 ring-1 ring-rose-500/40'
+                        : guidedDemo.verdict.level === 'CAUTION'
+                          ? 'bg-amber-500/20 text-amber-300 ring-1 ring-amber-500/40'
+                          : 'bg-emerald-500/20 text-emerald-300 ring-1 ring-emerald-500/40'
+                    }`}
+                  >
+                    {guidedDemo.verdict.level}
+                  </span>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+                  <div className="rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5">
+                    <div className="text-[10px] text-slate-400">
+                      {lang === 'zh' ? '开仓风险度 (上限 80%)' : 'Opening Risk (80% cap)'}
+                    </div>
+                    <div className="tabular-nums text-xs font-bold text-white">
+                      {guidedDemo.verdict.postTradeOpeningRiskPct.toFixed(2)}%
+                    </div>
+                  </div>
+                  <div className="rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5">
+                    <div className="text-[10px] text-slate-400">
+                      {lang === 'zh' ? '实时维持风险度' : 'Live Risk Ratio'}
+                    </div>
+                    <div className="tabular-nums text-xs font-bold text-white">
+                      {guidedDemo.verdict.postTradeLiveRiskPct.toFixed(2)}%
+                    </div>
+                  </div>
+                  <div className="rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5">
+                    <div className="text-[10px] text-slate-400">
+                      {lang === 'zh' ? '权利金现金流' : 'Net Premium Cash Flow'}
+                    </div>
+                    <div className="tabular-nums text-xs font-bold text-cyan-300">
+                      {guidedDemo.verdict.netPremiumCashFlow.toLocaleString()}
+                    </div>
+                  </div>
+                  <div className="rounded border border-slate-800 bg-slate-900/60 px-2.5 py-1.5">
+                    <div className="text-[10px] text-slate-400">
+                      {lang === 'zh' ? '最差冲击风险度' : 'Worst Shock Risk'}
+                    </div>
+                    <div className="tabular-nums text-xs font-bold text-rose-300">
+                      {Math.max(
+                        ...guidedDemo.verdict.stressRows.map((r) => r.projectedLiveRiskPct)
+                      ).toFixed(2)}
+                      %
+                    </div>
+                  </div>
+                </div>
+
+                <p className="text-[11px] text-slate-300">{guidedDemo.verdict.summary}</p>
+
+                <div className="overflow-x-auto">
+                  <table className="w-full border-collapse text-left text-[11px]">
+                    <thead>
+                      <tr className="border-b border-slate-800 text-[10px] text-slate-400">
+                        <th className="py-1 pr-3">{lang === 'zh' ? '冲击情景' : 'Scenario'}</th>
+                        <th className="py-1 pr-3">{lang === 'zh' ? '预计净值' : 'Projected Equity'}</th>
+                        <th className="py-1 pr-3">{lang === 'zh' ? '预计盈亏' : 'Projected PnL'}</th>
+                        <th className="py-1 pr-3">{lang === 'zh' ? '动态风险度' : 'Live Risk %'}</th>
+                        <th className="py-1">{lang === 'zh' ? '强平触发' : 'Liq Breach'}</th>
+                      </tr>
+                    </thead>
+                    <tbody className="tabular-nums">
+                      {guidedDemo.verdict.stressRows.map((row) => (
+                        <tr key={row.label} className="border-b border-slate-800/60">
+                          <td className="py-1 pr-3 font-medium text-slate-200">{row.label}</td>
+                          <td className="py-1 pr-3 text-slate-300">
+                            {row.projectedEquity.toLocaleString()}
+                          </td>
+                          <td
+                            className={`py-1 pr-3 ${
+                              row.projectedPnl < 0 ? 'text-rose-300' : 'text-emerald-300'
+                            }`}
+                          >
+                            {row.projectedPnl >= 0 ? '+' : ''}
+                            {row.projectedPnl.toLocaleString()}
+                          </td>
+                          <td className="py-1 pr-3 text-slate-200">
+                            {row.projectedLiveRiskPct.toFixed(2)}%
+                          </td>
+                          <td
+                            className={`py-1 font-semibold ${
+                              row.breachesLiquidation ? 'text-rose-400' : 'text-emerald-400'
+                            }`}
+                          >
+                            {row.breachesLiquidation
+                              ? lang === 'zh'
+                                ? '触发 (>=95%)'
+                                : 'YES (>=95%)'
+                              : lang === 'zh'
+                                ? '安全'
+                                : 'NO'}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+                <p className="text-[10px] text-slate-500">
+                  {lang === 'zh'
+                    ? '提示：上述按钮触发的是确定性浏览器风控引擎实时计算（已写入右侧 Trace）；如需自由多轮自然语言对话，请在下方 ⚙ AI model settings 中接入自有 API Key。'
+                    : 'Note: Above results are live deterministic calculations from the browser engine (logged to the Trace panel). For open-ended multi-turn LLM conversation, connect your own key in ⚙ AI model settings below.'}
+                </p>
+              </div>
+            )}
+          </div>
+
           <div id="agent-app" className="mt-2">
             <div data-ns-slot="header"></div>
             <div className="assistant-panels">
