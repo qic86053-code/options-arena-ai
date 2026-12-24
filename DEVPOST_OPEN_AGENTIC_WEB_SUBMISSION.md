@@ -60,7 +60,7 @@ Most AI trading demos either wrap a black-box chatbot around static prices or hi
 
 ## Links & Media
 - **GitHub Repository**: https://github.com/qic86053-code/options-arena-ai
-- **Demo Video (2:00)**: https://youtu.be/YkW2BLnv0TI
+- **Demo Video (1:55, Public & Human-Narrated)**: https://youtu.be/8DiEPPhp-ek
 - **Gallery Screenshots**:
   - `screenshots/1_risk_sentinel_danger.png`
   - `screenshots/2_live_cockpit_coach.png`
